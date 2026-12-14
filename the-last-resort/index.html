@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Last Resort DM Screen</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0e1317">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-192.png">
+<!--
+  The Last Resort's page, text, maps and portraits are all stored encrypted in enc/
+  (built by tools/build.py in the private repo mgriffioen/dm-screen-source). This page only
+  asks for the site password, decrypts the real page (page/app.html) and shows it.
+  LOCK_HASH is the SHA-256 of the password; keep it the same as in ../index.html and the
+  other adventures' pages.
+-->
+<style>
+:root { --bg: #0e1317; --raise: #1c252d; --line: #29343d; --fg: #e7e3d8; --muted: #94a1a9; --gold: #d8b25a; --gold-ink: #1a1408; --ember: #e2683f; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+#lock { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; }
+#lock form { display: grid; gap: 12px; width: min(320px, 100%); text-align: center; }
+#lock h1 { margin: 0; font: 400 28px Georgia, serif; color: var(--gold); }
+#lock input, #lock button { font: inherit; font-size: 17px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); }
+#lock input { background: var(--raise); color: var(--fg); }
+#lock button { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); font-weight: 700; cursor: pointer; }
+#lock .err { margin: 0; min-height: 1.4em; color: var(--ember); }
+#lock a { color: var(--muted); font-size: 15px; }
+html.opening #lock form { visibility: hidden; }
+</style>
+<script src="../enc.js"></script>
+</head>
+<body>
+<div id="lock">
+  <form id="lockForm" autocomplete="on">
+    <h1>The Last Resort</h1>
+    <input id="lockPw" type="password" name="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required>
+    <button type="submit">Unlock</button>
+    <p class="err" id="lockErr" role="alert"></p>
+    <a href="../">‹ DM Screen</a>
+  </form>
+</div>
+<script>
+var LOCK_HASH = "1639f5537dc3018b9b108244e7bfddea20a93e66ec02ecee800114a7c43d86b4";
+(function () {
+  var ADV = "the-last-resort";
+  var form = document.getElementById("lockForm"), pw = document.getElementById("lockPw"), err = document.getElementById("lockErr");
+  var root = document.documentElement;
+
+  function openPage() {
+    root.classList.add("opening");
+    return DMEnc.text(ADV, "page/app.html").then(function (html) {
+      document.open(); document.write(html); document.close();
+    }).catch(function () {
+      root.classList.remove("opening");
+      err.textContent = "Couldn't open the screen. Check the connection and try again.";
+    });
+  }
+
+  var unlocked = false;
+  try { unlocked = localStorage.getItem("lr-unlock") === LOCK_HASH; } catch (e) {}
+  if (unlocked) root.classList.add("opening");
+  DMEnc.status().then(function (st) {
+    if (unlocked && st === "ready") return openPage();
+    root.classList.remove("opening");
+    pw.focus();
+  });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(pw.value)).then(function (buf) {
+      var hex = Array.from(new Uint8Array(buf), function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+      if (hex !== LOCK_HASH) { err.textContent = "Wrong password."; pw.select(); return; }
+      try { localStorage.setItem("lr-unlock", hex); } catch (e) {}
+      err.textContent = "Opening…";
+      DMEnc.status().then(function (st) {
+        if (st === "ready") return openPage();
+        if (st === "unset") { err.textContent = "The key file is missing (keywrap.json)."; return; }
+        return DMEnc.unlock(pw.value).then(function (ok) {
+          if (ok) return openPage();
+          err.textContent = "The password is right, but it doesn't open the files. Run set_password.py again.";
+        });
+      }).catch(function () { err.textContent = "Couldn't open the screen. Check the connection and try again."; });
+    });
+  });
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("../sw.js").catch(function () {}); });
+}
+</script>
+</body>
+</html>
