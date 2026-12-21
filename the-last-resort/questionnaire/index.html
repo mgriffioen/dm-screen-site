@@ -157,7 +157,7 @@ button:disabled{opacity:.6;cursor:wait}
    $(missing[0]).focus();
    return;
   }
-  if (!changed()) { say('Nothing has changed since you last sent these.'); return; }
+  if (!changed()) { say('Nothing has changed.'); return; }
   btn.disabled = true;
   say('Sending…');
   const body = {
@@ -178,11 +178,11 @@ button:disabled{opacity:.6;cursor:wait}
    sent = { id: deviceId, at: new Date().toISOString(), answers: values() };
    write(SENT, sent);
    write(KEY, sent.answers);
-   say(update ? 'Thank you! Your updated answers are on their way to the DM. Your earlier answers are kept too.' : 'Thank you! Your answers are on their way to the DM. You can come back to this page on this device to change them.');
+   say(update ? 'Thanks, you\'ve updated your answers. Mark thinks you are very cool.' : 'Thanks, your answers are submitted. You look really nice today.');
    refresh();
   } catch (err) {
    console.error(err);
-   say("Something went wrong and your answers weren't sent. They're still here, so try again in a minute, or let the DM know.", true);
+   say("Something went wrong. Let Mark know you broke it.", true);
   } finally {
    btn.disabled = false;
   }
