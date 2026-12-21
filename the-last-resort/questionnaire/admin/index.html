@@ -50,10 +50,11 @@ button:disabled{opacity:.6;cursor:wait}
 .entry .who{color:var(--soft);font-size:15px}
 .entry.old{opacity:.75}
 .tag{font-size:13px;font-weight:700;color:var(--red);margin-left:8px}
-.qa{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 22px}
-.qa h4{margin:0 0 4px;font-size:15px;color:var(--soft);font-weight:700}
-.qa p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.qa .wide{grid-column:1/-1}
+.qa{max-width:70ch}
+.qa div{padding:16px 0;border-top:1px solid var(--line)}
+.qa div:first-child{border-top:0;padding-top:4px}
+.qa h4{margin:0 0 6px;font-size:16px;color:var(--red);font-weight:700}
+.qa p{margin:0;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 .foot{display:flex;justify-content:flex-end;margin-top:14px}
 .empty{color:var(--soft);text-align:center;padding:40px 0}
 </style>
@@ -202,7 +203,7 @@ button:disabled{opacity:.6;cursor:wait}
    return el('article', { className: 'entry panel' + (r._old ? ' old' : '') }, [
     el('header', {}, [h3, el('span', { className: 'who', textContent: `${r.player} · ${fmt(r.created_at)}` })]),
     el('div', { className: 'qa' }, QS.filter(([k]) => r[k]).map(([k, q]) =>
-     el('div', { className: k === 'extra' ? 'wide' : '' }, [el('h4', { textContent: q }), el('p', { textContent: r[k] })]))),
+     el('div', {}, [el('h4', { textContent: q }), el('p', { textContent: r[k] })]))),
     el('div', { className: 'foot' }, [del])
    ]);
   }));
