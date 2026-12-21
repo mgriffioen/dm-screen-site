@@ -41,7 +41,8 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--fire);ou
 .send{display:grid;gap:12px}
 button{justify-self:start;min-height:46px;padding:10px 24px;font:700 16px "Alegreya Sans",sans-serif;border-radius:8px;border:2px solid var(--red);background:var(--red);color:#fff;cursor:pointer}
 button:disabled{opacity:.6;cursor:wait}
-#status{min-height:1.5em;margin:0;font-weight:500}
+#status{margin:0;font-weight:500}
+#status:empty{display:none}
 #status.err{color:var(--red)}
 .saved{display:grid;gap:2px;padding:16px 20px;border-radius:10px;border:2px solid var(--ok);background:var(--card)}
 .saved strong{color:var(--ok)}
