@@ -72,19 +72,19 @@ button:disabled{opacity:.6;cursor:wait}
 
   <fieldset class="q">
    <span class="n" aria-hidden="true">1</span>
-   <label for="q1">What's something your character is running from?</label>
+   <label for="q1">What's something <span class="cn">your character</span> is running from?</label>
    <textarea id="q1" name="q1" maxlength="4000"></textarea>
   </fieldset>
 
   <fieldset class="q">
    <span class="n" aria-hidden="true">2</span>
-   <label for="q2">Who's one person back home your character would do anything for?</label>
+   <label for="q2">Who's one person back home <span class="cn">your character</span> would do anything for?</label>
    <textarea id="q2" name="q2" maxlength="4000"></textarea>
   </fieldset>
 
   <fieldset class="q">
    <span class="n" aria-hidden="true">3</span>
-   <label for="q3">What would your character's perfect place to rest look like?</label>
+   <label for="q3">What would <span class="cn" data-pos>your character's</span> perfect place to rest look like?</label>
    <textarea id="q3" name="q3" maxlength="4000"></textarea>
   </fieldset>
 
@@ -125,6 +125,16 @@ button:disabled{opacity:.6;cursor:wait}
 
  const draft = read(KEY) || {};
  ids.forEach(i => { if (draft[i]) $(i).value = draft[i]; });
+
+ // Put the character's name into the questions as it's typed ("your character" when empty).
+ const nameQuestions = () => {
+  const n = $('character').value.trim();
+  document.querySelectorAll('.cn').forEach(e => {
+   e.textContent = e.hasAttribute('data-pos') ? (n ? n + "'s" : "your character's") : (n || 'your character');
+  });
+ };
+ $('character').addEventListener('input', nameQuestions);
+ nameQuestions();
 
  const changed = () => !sent || ids.some(i => (sent.answers[i] || '').trim() !== $(i).value.trim());
  const refresh = () => {
