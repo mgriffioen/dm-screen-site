@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>The Last Resort Questionnaire · Answers</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='14' y='10' width='36' height='44' fill='%23f1dfb4' stroke='%236b4a2b' stroke-width='3'/%3E%3Crect x='8' y='5' width='48' height='11' rx='5.5' fill='%23e2c58c' stroke='%236b4a2b' stroke-width='3'/%3E%3Crect x='8' y='48' width='48' height='11' rx='5.5' fill='%23e2c58c' stroke='%236b4a2b' stroke-width='3'/%3E%3Cpath d='M21 25h22M21 32h22M21 39h14' stroke='%23b3242f' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -44,18 +45,25 @@ button:disabled{opacity:.6;cursor:wait}
 .roster li{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:500}
 .roster .yes{border-color:var(--ok);color:var(--ok)}
 .roster .no{color:var(--soft);border-style:dashed}
-#list{display:grid;gap:20px}
-.entry header{background:none;border:0;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;justify-content:space-between;margin-bottom:12px}
-.entry h3{font:400 28px/1.1 "IM Fell English",Georgia,serif;margin:0}
-.entry .who{color:var(--soft);font-size:15px}
-.entry.old{opacity:.75}
-.tag{font-size:13px;font-weight:700;color:var(--red);margin-left:8px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:0 2px;margin-bottom:-1px;position:relative}
+.tab{flex:none;display:grid;text-align:start;min-height:56px;padding:8px 18px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:transparent;color:var(--soft);font:500 15px "Alegreya Sans",sans-serif;cursor:pointer}
+.tab b{font:400 22px/1.1 "IM Fell English",Georgia,serif;color:var(--ink)}
+.tab[aria-selected=true]{background:var(--card);box-shadow:inset 0 3px 0 var(--red)}
+.tab[aria-selected=false]:hover b{color:var(--red)}
+.tab:focus-visible{outline:3px solid var(--fire);outline-offset:-3px}
+.sheet{border-top-left-radius:0}
+.sheet header{background:none;border:0;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.sheet h3{font:400 30px/1.1 "IM Fell English",Georgia,serif;margin:0}
+.sheet .who{color:var(--soft);font-size:15px}
+.ver{margin-top:14px;border-top:1px dashed var(--line);padding-top:10px}
+.ver>summary{cursor:pointer;color:var(--soft);font-weight:700;font-size:15px;padding:6px 0}
+.ver .qa{opacity:.8}
 .qa{max-width:70ch}
 .qa div{padding:16px 0;border-top:1px solid var(--line)}
 .qa div:first-child{border-top:0;padding-top:4px}
 .qa h4{margin:0 0 6px;font-size:16px;color:var(--red);font-weight:700}
 .qa p{margin:0;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
-.foot{display:flex;justify-content:flex-end;margin-top:14px}
+.foot{display:flex;justify-content:flex-end;margin-top:10px}
 .empty{color:var(--soft);text-align:center;padding:40px 0}
 </style>
 </head>
@@ -109,6 +117,7 @@ button:disabled{opacity:.6;cursor:wait}
  const $ = i => document.getElementById(i);
  const SKEY = 'aird-d-admin-session';
  let session = null, rows = [];
+ let current = null; // the player tab on show
 
  const el = (tag, props = {}, kids = []) => {
   const e = document.createElement(tag);
@@ -187,26 +196,57 @@ button:disabled{opacity:.6;cursor:wait}
   $('sub').textContent = `${EXPECTED.filter(n => answered.has(n.toLowerCase())).length} of ${EXPECTED.length} players have answered` + (rows.length > latest ? ` · ${rows.length - latest} earlier version${rows.length - latest > 1 ? 's' : ''}` : '');
 
   const term = $('q').value.trim().toLowerCase();
-  const shown = rows
-   .filter(r => !term || [r.player, r.character_name, ...QS.map(([k]) => r[k])].join(' ').toLowerCase().includes(term))
-   .sort((a, b) => first(a.player).localeCompare(first(b.player)) || a._old - b._old || b.created_at.localeCompare(a.created_at));
+  const match = r => !term || [r.player, r.character_name, ...QS.map(([k]) => r[k])].join(' ').toLowerCase().includes(term);
+
+  // One card per player (device), newest version on top.
+  const groups = new Map();
+  rows.forEach(r => { const k = r.submitter || 'name:' + first(r.player); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
+  const shown = [...groups].filter(([, g]) => g.some(match))
+   .sort(([, a], [, b]) => first(a[0].player).localeCompare(first(b[0].player)) || b[0].created_at.localeCompare(a[0].created_at));
 
   if (!shown.length) {
    $('list').replaceChildren(el('p', { className: 'empty', textContent: rows.length ? 'No answers match your search.' : 'No answers yet.' }));
    return;
   }
-  $('list').replaceChildren(...shown.map(r => {
-   const h3 = el('h3', { textContent: r.character_name });
-   if (r._old) h3.append(el('span', { className: 'tag', textContent: 'Earlier version' }));
-   const del = el('button', { className: 'quiet', textContent: 'Delete', type: 'button' });
-   del.addEventListener('click', () => remove(r, del));
-   return el('article', { className: 'entry panel' + (r._old ? ' old' : '') }, [
-    el('header', {}, [h3, el('span', { className: 'who', textContent: `${r.player} · ${fmt(r.created_at)}` })]),
-    el('div', { className: 'qa' }, QS.filter(([k]) => r[k]).map(([k, q]) =>
-     el('div', {}, [el('h4', { textContent: q }), el('p', { textContent: r[k] })]))),
-    el('div', { className: 'foot' }, [del])
-   ]);
-  }));
+
+  const answers = r => el('div', { className: 'qa' }, QS.filter(([k]) => r[k]).map(([k, q]) =>
+   el('div', {}, [el('h4', { textContent: q }), el('p', { textContent: r[k] })])));
+  const delBtn = r => {
+   const b = el('button', { className: 'quiet', textContent: 'Delete this version', type: 'button' });
+   b.addEventListener('click', () => remove(r, b));
+   return el('div', { className: 'foot' }, [b]);
+  };
+
+  if (!shown.some(([k]) => k === current)) current = shown[0][0];
+  const tabs = shown.map(([key, g]) => {
+   const t = el('button', { className: 'tab', type: 'button', role: 'tab', id: 'tab-' + key }, [el('b', { textContent: g[0].character_name }), `${g[0].player}${g.length > 1 ? ' · ' + g.length + ' versions' : ''}`]);
+   t.setAttribute('aria-selected', key === current);
+   t.setAttribute('aria-controls', 'sheet');
+   t.tabIndex = key === current ? 0 : -1;
+   t.addEventListener('click', () => { current = key; render(); document.getElementById('tab-' + key)?.focus(); });
+   return t;
+  });
+  const bar = el('div', { className: 'tabs', role: 'tablist' }, tabs);
+  bar.setAttribute('aria-label', 'Players');
+  bar.addEventListener('keydown', e => {
+   const i = shown.findIndex(([k]) => k === current), n = shown.length;
+   const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: n - 1 }[e.key];
+   if (j === undefined) return;
+   e.preventDefault();
+   current = shown[(j + n) % n][0]; render(); document.getElementById('tab-' + current)?.focus();
+  });
+
+  const [, g] = shown.find(([k]) => k === current);
+  const [cur, ...old] = g;
+  const sheet = el('section', { className: 'panel sheet', id: 'sheet', role: 'tabpanel' }, [
+   el('header', {}, [el('h3', { textContent: cur.character_name }), el('span', { className: 'who', textContent: `${cur.player} · ${fmt(cur.created_at)}` })]),
+   answers(cur), delBtn(cur)
+  ]);
+  sheet.setAttribute('aria-labelledby', 'tab-' + current);
+  old.forEach(r => sheet.append(el('details', { className: 'ver', open: !!term && match(r) }, [
+   el('summary', { textContent: `Earlier version · ${fmt(r.created_at)}` }), answers(r), delBtn(r)
+  ])));
+  $('list').replaceChildren(bar, sheet);
  }
 
  async function remove(r, btn) {
