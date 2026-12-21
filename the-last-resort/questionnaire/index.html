@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirD&amp;D Questionnaire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#e9f1f5,#0f1a22);
+ --sky:light-dark(#cfe1ea,#132532);
+ --card:light-dark(#ffffff,#172833);
+ --ink:light-dark(#18242c,#e8f0f4);
+ --soft:light-dark(#4c5f6b,#a9bcc7);
+ --line:light-dark(#b9ccd6,#2f4757);
+ --red:light-dark(#b3242f,#ff6b6b);
+ --fire:light-dark(#e07a1f,#ffa24a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--sky);border-bottom:1px solid var(--line)}
+.hero{max-width:860px;margin:0 auto;padding:40px 20px 32px}
+h1{font:400 clamp(34px,5.4vw,52px)/1.05 "IM Fell English",Georgia,serif;margin:0 0 14px}
+.lede{margin:0;max-width:38em;color:var(--soft)}
+main{max-width:860px;margin:0 auto;padding:32px 20px 60px}
+form{display:grid;gap:22px}
+.who{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+fieldset{margin:0;padding:22px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.q{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 16px}
+.n{font:400 44px/1 "IM Fell English",Georgia,serif;color:var(--red);grid-row:span 2}
+label{font-weight:700;font-size:19px;line-height:1.3;display:block}
+.who label{font-size:16px;margin-bottom:6px}
+.opt{font-weight:400;font-size:14px;color:var(--soft)}
+input,textarea{width:100%;font:16px/1.5 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px}
+textarea{min-height:120px;resize:vertical}
+#extra{min-height:90px;margin-top:10px}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--fire);outline-offset:2px}
+.q textarea{grid-column:2}
+.send{display:grid;gap:12px}
+button{justify-self:start;min-height:46px;padding:10px 24px;font:700 16px "Alegreya Sans",sans-serif;border-radius:8px;border:2px solid var(--red);background:var(--red);color:#fff;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+#status{min-height:1.5em;margin:0;font-weight:500}
+#status.err{color:var(--red)}
+.done{text-align:center;padding:48px 22px}
+.done h2{font:400 34px/1.1 "IM Fell English",Georgia,serif;margin:0 0 10px}
+.done p{margin:0;color:var(--soft)}
+@media(max-width:760px){.q{grid-template-columns:1fr}.n{grid-row:auto;font-size:34px}.q textarea{grid-column:1}}
+</style>
+</head>
+<body>
+<header>
+ <div class="hero">
+  <h1>AirD&amp;D Questionnaire</h1>
+  <p class="lede">Before the game begins, tell me a little about who your character is. You don't need to write too much and your answers won't be shared, but they will support stuff in the story.</p>
+ </div>
+</header>
+
+<main>
+ <form id="f" novalidate>
+  <fieldset class="who">
+   <div><label for="player">Your name</label><input id="player" name="player" autocomplete="given-name" maxlength="100"></div>
+   <div><label for="character">Your character's name</label><input id="character" name="character" autocomplete="off" maxlength="100"></div>
+  </fieldset>
+
+  <fieldset class="q">
+   <span class="n" aria-hidden="true">1</span>
+   <label for="q1">What's something your character is running from?</label>
+   <textarea id="q1" name="q1" maxlength="4000"></textarea>
+  </fieldset>
+
+  <fieldset class="q">
+   <span class="n" aria-hidden="true">2</span>
+   <label for="q2">Who's one person back home your character would do anything for?</label>
+   <textarea id="q2" name="q2" maxlength="4000"></textarea>
+  </fieldset>
+
+  <fieldset class="q">
+   <span class="n" aria-hidden="true">3</span>
+   <label for="q3">What would your character's perfect place to rest look like?</label>
+   <textarea id="q3" name="q3" maxlength="4000"></textarea>
+  </fieldset>
+
+  <fieldset>
+   <label for="extra">Anything else your DM should know? <span class="opt">(optional)</span></label>
+   <textarea id="extra" name="extra" maxlength="4000"></textarea>
+  </fieldset>
+
+  <fieldset class="send">
+   <button type="submit" id="submit">Send my answers</button>
+   <p id="status" role="status" aria-live="polite"></p>
+  </fieldset>
+ </form>
+
+ <fieldset class="done" id="done" hidden>
+  <h2>Thank you!</h2>
+  <p>Your answers are on their way to the DM. See you at the table.</p>
+ </fieldset>
+</main>
+
+<script>
+{
+ // Your Supabase project settings (Project Settings → API).
+ // The anon / publishable key is meant to be public; never put the service_role key here.
+ const SUPABASE_URL = 'https://lkcsnronuugwdyriuttc.supabase.co';
+ const SUPABASE_KEY = 'sb_publishable__lvZ8HiGRGakt-WwURI_Dw_JGfAAecA';
+ const TABLE = 'character_answers';
+
+ const $ = i => document.getElementById(i);
+ const ids = ['player','character','q1','q2','q3','extra'];
+ const KEY = 'aird-d-questionnaire-v1';
+ const status = $('status'), btn = $('submit');
+ const say = (msg, err) => { status.textContent = msg; status.className = err ? 'err' : ''; };
+
+ try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+  ids.forEach(i => { if (saved[i]) $(i).value = saved[i]; });
+ } catch (e) {}
+
+ $('f').addEventListener('input', () => {
+  try { const o = {}; ids.forEach(i => o[i] = $(i).value); localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
+ });
+
+ const names = { player: 'your name', character: "your character's name", q1: 'question 1', q2: 'question 2', q3: 'question 3' };
+
+ $('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const v = i => $(i).value.trim();
+  const missing = Object.keys(names).filter(i => !v(i));
+  if (missing.length) {
+   say('Please fill in ' + missing.map(i => names[i]).join(', ') + '.', true);
+   $(missing[0]).focus();
+   return;
+  }
+  btn.disabled = true;
+  say('Sending…');
+  try {
+   const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}`, {
+    method: 'POST',
+    headers: {
+     'apikey': SUPABASE_KEY,
+     'Content-Type': 'application/json',
+     'Prefer': 'return=minimal'
+    },
+    body: JSON.stringify({
+     player: v('player'),
+     character_name: v('character'),
+     running_from: v('q1'),
+     loved_one: v('q2'),
+     perfect_rest: v('q3'),
+     extra: v('extra') || null
+    })
+   });
+   if (!res.ok) throw new Error(res.status + ' ' + (await res.text()));
+   try { localStorage.removeItem(KEY); } catch (e) {}
+   $('f').reset();
+   $('f').hidden = true;
+   $('done').hidden = false;
+   scrollTo(0, 0);
+  } catch (err) {
+   console.error(err);
+   say("Something went wrong and your answers weren't sent. They're still here, so try again in a minute, or let the DM know.", true);
+  } finally {
+   btn.disabled = false;
+  }
+ });
+}
+</script>
+</body>
+</html>
