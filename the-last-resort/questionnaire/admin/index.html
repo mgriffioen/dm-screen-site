@@ -173,21 +173,22 @@ button:disabled{opacity:.6;cursor:wait}
  }
 
  function render() {
-  // Latest submission per player first; earlier ones from the same player after it.
+  // Each player's latest version first; their earlier versions after it, newest first.
+  // Versions are grouped by the device they came from, or by first name for older rows.
   const seen = new Set();
-  rows.forEach(r => { const k = first(r.player); r._old = seen.has(k); seen.add(k); });
+  rows.forEach(r => { const k = r.submitter || 'name:' + first(r.player); r._old = seen.has(k); seen.add(k); });
 
   const answered = new Set(rows.map(r => first(r.player)));
   $('roster').replaceChildren(
    ...EXPECTED.map(n => el('li', { className: answered.has(n.toLowerCase()) ? 'yes' : 'no', textContent: (answered.has(n.toLowerCase()) ? '✓ ' : 'Waiting on ') + n }))
   );
   const latest = rows.filter(r => !r._old).length;
-  $('sub').textContent = `${latest} of ${EXPECTED.length} players have answered` + (rows.length > latest ? ` · ${rows.length - latest} earlier submission${rows.length - latest > 1 ? 's' : ''}` : '');
+  $('sub').textContent = `${EXPECTED.filter(n => answered.has(n.toLowerCase())).length} of ${EXPECTED.length} players have answered` + (rows.length > latest ? ` · ${rows.length - latest} earlier version${rows.length - latest > 1 ? 's' : ''}` : '');
 
   const term = $('q').value.trim().toLowerCase();
   const shown = rows
    .filter(r => !term || [r.player, r.character_name, ...QS.map(([k]) => r[k])].join(' ').toLowerCase().includes(term))
-   .sort((a, b) => a._old - b._old || first(a.player).localeCompare(first(b.player)) || b.created_at.localeCompare(a.created_at));
+   .sort((a, b) => first(a.player).localeCompare(first(b.player)) || a._old - b._old || b.created_at.localeCompare(a.created_at));
 
   if (!shown.length) {
    $('list').replaceChildren(el('p', { className: 'empty', textContent: rows.length ? 'No answers match your search.' : 'No answers yet.' }));
@@ -195,7 +196,7 @@ button:disabled{opacity:.6;cursor:wait}
   }
   $('list').replaceChildren(...shown.map(r => {
    const h3 = el('h3', { textContent: r.character_name });
-   if (r._old) h3.append(el('span', { className: 'tag', textContent: 'Earlier submission' }));
+   if (r._old) h3.append(el('span', { className: 'tag', textContent: 'Earlier version' }));
    const del = el('button', { className: 'quiet', textContent: 'Delete', type: 'button' });
    del.addEventListener('click', () => remove(r, del));
    return el('article', { className: 'entry panel' + (r._old ? ' old' : '') }, [
