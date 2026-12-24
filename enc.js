@@ -11,6 +11,11 @@
  *   digits of HMAC-SHA256(key, "name:" + path), as nonce (12 bytes) + AES-256-GCM
  *   ciphertext, with the path as associated data.
  *
+ * - The CDN (Cloudflare) keeps .bin and .js files for hours, so each .bin is asked for with
+ *   ?v=<stamp>, the build stamp from files.json (which it doesn't keep). A new build is then
+ *   a new address and shows up at once. After changing this file, bump the ?v= on every
+ *   <script src="../enc.js?v=…"> tag, for the same reason.
+ *
  * Keep in step with tools/build.py and tools/set_password.py.
  */
 (function () {
@@ -35,6 +40,16 @@
     if (!wrapPromise) wrapPromise = fetch(root + "keywrap.json", { cache: "no-cache" })
       .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
     return wrapPromise;
+  }
+
+  // The adventure's build stamp as a query string, read once per page load ("" if it can't be read).
+  var stamps = {};
+  function stamp(adv) {
+    if (!stamps[adv]) stamps[adv] = fetch(root + adv + "/enc/files.json", { cache: "no-cache" })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (l) { return l.v ? "?v=" + encodeURIComponent(l.v) : ""; })
+      .catch(function () { return ""; });
+    return stamps[adv];
   }
 
   var DMEnc = {
@@ -71,8 +86,8 @@
     },
     /** The encrypted file's address for a served path, e.g. ("reach-for-the-stars", "content/02_The_Job.md"). */
     url: function (adv, path) {
-      return DMEnc._keys().then(function (k) { return crypto.subtle.sign("HMAC", k.mac, te.encode("name:" + path)); })
-        .then(function (sig) { return root + adv + "/enc/" + hex(sig).slice(0, 24) + ".bin"; });
+      return DMEnc._keys().then(function (k) { return Promise.all([crypto.subtle.sign("HMAC", k.mac, te.encode("name:" + path)), stamp(adv)]); })
+        .then(function (a) { return root + adv + "/enc/" + hex(a[0]).slice(0, 24) + ".bin" + a[1]; });
     },
     bytes: function (adv, path) {
       return Promise.all([DMEnc._keys(), DMEnc.url(adv, path)]).then(function (a) {
