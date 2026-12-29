@@ -2537,6 +2537,7 @@ html.needs-key #lock .why { display: block; }
     echoShowing(E.message);
     if (!echoIncoming || E.epoch !== echoIncoming.epoch || E.v > echoIncoming.v) echoIncoming = E;
     echoMerge();
+    echoPortraits();
   }
   function echoMerge() {
     const E = echoIncoming;
@@ -2672,6 +2673,49 @@ html.needs-key #lock .why { display: block; }
     $("#echoImgFile").value = "";
     if (f) echoSendImage(f, f.name);
   });
+  // ---------- the active combatant's picture on the player screen ----------
+  // The Echo's player screen shows whoever's turn it is. The Echo can't open this page's
+  // encrypted pictures, so a small copy of each combatant's portrait is sent to it, once per
+  // page load. Art hosted elsewhere can't be read from here, so the Echo gets its address.
+  // A PC's picture is portraits/<name>.jpg, e.g. "Travelin' Gnorm" -> travelin-gnorm.jpg.
+  const echoArtDone = new Set(); // "address|key" already dealt with
+  let echoArtBusy = false;
+  const echoArtKey = c => c.pc || c.mon || (c.name || "").replace(/ \d+$/, ""); // same as artKey() on the Echo
+  const echoSlug = s => s.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  async function echoArtSmall(blob) {
+    const im = await createImageBitmap(blob), k = Math.min(1, 720 / Math.max(im.width, im.height));
+    const c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("no picture")), "image/jpeg", 0.85));
+  }
+  async function echoPortraits() {
+    if (echoArtBusy || !echoLeader || !echoAddr || !text["06_Monsters.md"]) return; // portraits are looked up in the text
+    echoArtBusy = true;
+    const addr = echoAddr;
+    try {
+      for (const c of echoView().list) {
+        const key = echoArtKey(c), mark = addr + "|" + key;
+        if (!key || echoArtDone.has(mark)) continue;
+        const src = c.pc ? `portraits/${echoSlug(c.name)}.jpg` : portraitFor(M.find(m => m.n === key) || { n: key });
+        let ref = src;
+        if (src && !/^https:/i.test(src)) {
+          let small = null;
+          try { small = await echoArtSmall(await DMEnc.blob(ADV_ID, src)); } catch (e) { /* no such picture */ }
+          if (small) {
+            const name = `${ADV_ID}-${echoSlug(key)}.jpg`;
+            const res = await fetch(echoUrl(`/upload-portrait?name=${name}`), { method: "POST", body: await small.arrayBuffer(), signal: AbortSignal.timeout(20000) });
+            const up = await res.json();
+            if (addr !== echoAddr) return;
+            ref = up && up.ok ? `portrait/${up.filename}?v=${small.size}` : null; // not ok: an older Echo app
+          } else ref = null;
+        }
+        if (ref) await echoFetch("/message", { type: "portraits", pics: { [key]: ref } });
+        echoArtDone.add(mark);
+      }
+    } catch (e) { /* the Echo went away: tried again when it's back */ }
+    finally { echoArtBusy = false; }
+  }
+
   // Uploads an image (File/Blob) to the Echo, which shows it on the player screen.
   async function echoSendImage(f, name) {
     if (!f || !echoAddr) return;
