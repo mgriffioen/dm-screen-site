@@ -236,9 +236,11 @@ button.dice { border: 0; padding: 0 4px; border-radius: 4px; background: var(--h
 .init .btn.hit { color: var(--ember); }
 .init .btn.heal { color: var(--ok); }
 .init .ac-chip { font-family: var(--font-mono); font-size: 0.75em; padding: 2px 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
-.init li.down { opacity: 0.6; }
-.init li.down input.nm { text-decoration: line-through; }
-.init .downtag { font-size: 0.75em; font-weight: 700; color: var(--ember); text-transform: uppercase; letter-spacing: 0.08em; }
+/* Monsters and NPCs: red name and a blood drop below 10% HP, gray name and a skull at 0. Same as the Echo. */
+.init li.bloody input.nm { color: #dc4444; }
+.init li.down input.nm { color: #868686; }
+.init .hpmark { flex: none; width: 18px; height: 18px; fill: #dc4444; }
+.init li.down .hpmark { fill: #868686; }
 .init li.now { border-color: var(--gold); background: var(--hit); }
 .init input { width: 100%; min-width: 0; padding: 5px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--raise); }
 .init input.n { text-align: center; font-family: var(--font-mono); }
@@ -2037,9 +2039,9 @@ html.needs-key #lock .why { display: block; }
   // ---------- table state (party, initiative, notes) ----------
   const uid = () => Math.random().toString(36).slice(2, 9);
   const FRESH = () => ({ party: [
-      { id: "bram", name: "Bram Thornvale", player: "Chris", hp: 36, max: 36, ac: 15 },
-      { id: "medrick", name: "Medrick Bendelroot", player: "Dan", hp: 31, max: 31, ac: 15 },
-      { id: "dusty", name: "Dusty Fleetwood", player: "Emily", hp: 48, max: 48, ac: 14 },
+      { id: "bram", name: "Bram Thornvale", player: "Chris" },
+      { id: "medrick", name: "Medrick Bendelroot", player: "Dan" },
+      { id: "dusty", name: "Dusty Fleetwood", player: "Emily" },
     ], init: [], turn: 0, round: 1, notes: "",
     surge: { n: 0, room: "", min: 0, statue: false, log: [] }, ritual: { steps: 0, crystals: [10, 10, 10, 10], falter: "" }, rooms: {}, flags: {}, hints: {} });
   let S = FRESH();
@@ -2086,7 +2088,7 @@ html.needs-key #lock .why { display: block; }
   function renderParty() {
     const box = $("#party"); box.innerHTML = "";
     if (!S.party.length) {
-      box.append(el("div", { class: "empty" }, "No party yet. Add each player's character to track hit points."));
+      box.append(el("div", { class: "empty" }, "No party yet. Add each player's character."));
       return;
     }
     S.party.forEach((p, idx) => {
@@ -2098,68 +2100,70 @@ html.needs-key #lock .why { display: block; }
         if (del.dataset.armed) { S.party.splice(idx, 1); changed(); renderParty(); }
         else { del.dataset.armed = "1"; del.textContent = "Remove?"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "×"; }, 2500); }
       } }, "×");
-      const hp = numInput(p.hp, v => { p.hp = v; changed(); renderInit(); }, "Current hit points");
-      const hpBox = el("span", { class: "stat" },
-        el("label", {}, "HP"),
-        el("button", { "aria-label": "Lose 1 HP", onclick: () => { p.hp = Math.max(0, (p.hp ?? p.max ?? 0) - 1); hp.value = p.hp; changed(); renderInit(); } }, "−"),
-        hp, "/", numInput(p.max, v => { p.max = v; changed(); renderInit(); }, "Maximum hit points"),
-        el("button", { "aria-label": "Gain 1 HP", onclick: () => { p.hp = Math.min(p.max ?? 999, (p.hp ?? 0) + 1); hp.value = p.hp; changed(); renderInit(); } }, "+"));
-      const acBox = el("span", { class: "stat" }, el("label", {}, "AC"), numInput(p.ac, v => { p.ac = v; changed(); }, "Armor class"));
       box.append(el("div", { class: "pc" },
         el("div", { class: "top" }, el("div", {}, nameI, playerI), del),
-        el("div", { class: "row" }, hpBox, acBox,
+        el("div", { class: "row" },
           el("button", { class: "btn sendinit", title: "Add to initiative; type their roll in the tracker", onclick: () => sendPc(p) }, "⚔ Initiative"))));
     });
   }
   function sendPc(p) {
     let row = S.init.find(c => c.pc === p.id);
-    if (!row) { row = { id: uid(), pc: p.id, name: p.name || p.player || "Character", roll: null, hp: p.hp ?? null }; S.init.push(row); sortInit(); changed(); }
+    if (!row) { row = { id: uid(), pc: p.id, name: p.name || p.player || "Character", roll: null }; S.init.push(row); sortInit(); changed(); }
     renderInit();
     const li = $("#init").querySelector(`li[data-id="${row.id}"]`);
     if (li) { li.scrollIntoView({ block: "nearest" }); li.querySelector("input.n")?.focus(); }
   }
-  $("#addPc").addEventListener("click", () => { S.party.push({ id: uid(), name: "", player: "", hp: null, max: null, ac: null }); changed(); renderParty(); const ins = $("#party").querySelectorAll("input.name"); ins[ins.length - 1]?.focus(); });
+  $("#addPc").addEventListener("click", () => { S.party.push({ id: uid(), name: "", player: "" }); changed(); renderParty(); const ins = $("#party").querySelectorAll("input.name"); ins[ins.length - 1]?.focus(); });
 
   function sortInit() { const cur = S.init[S.turn]; S.init.sort((a, b) => (b.roll ?? -99) - (a.roll ?? -99)); S.turn = Math.max(0, S.init.indexOf(cur)); }
+  // The mark after a monster's or NPC's name: a skull at 0 HP, a drop of blood below 10%.
+  function hpMark(down) {
+    const t = document.createElement("template");
+    t.innerHTML = down
+      ? '<svg class="hpmark" viewBox="0 0 24 24" role="img" aria-label="Down"><path fill-rule="evenodd" d="M12 2a9 9 0 0 0-9 9c0 3.2 1.6 5.7 4 7.2V21a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-2.8c2.4-1.5 4-4 4-7.2a9 9 0 0 0-9-9ZM8.5 14a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4Zm7 0a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4ZM12 14.5l1.4 2.7h-2.8Z"/></svg>'
+      : '<svg class="hpmark" viewBox="0 0 24 24" role="img" aria-label="Below 10% HP"><path d="M12 2C12 2 5 10.6 5 15a7 7 0 0 0 14 0C19 10.6 12 2 12 2Z"/></svg>';
+    return t.content.firstChild;
+  }
   function renderInit() {
     $("#roundN").textContent = `Round ${S.round}`;
     $("#printInit").dataset.link = S.init.length ? initLink() : "";
     const ul = $("#init"); ul.innerHTML = "";
     if (!S.init.length) { ul.append(el("li", { class: "empty", style: "display:block" }, "Add combatants, or tap “Add party” and type their rolls.")); return; }
     S.init.forEach((c, i) => {
-      // PCs track HP on their party card; everyone else tracks it on the row.
+      // Players keep track of their own HP and AC; only monsters and NPCs have them here.
       const pc = c.pc ? S.party.find(p => p.id === c.pc) : null;
-      const who = pc || c;
-      if (who.max == null && who.hp != null) who.max = who.hp;
-      const hasHp = who.hp != null || who.max != null;
-      const down = hasHp && (who.hp ?? 0) <= 0;
+      if (c.max == null && c.hp != null) c.max = c.hp;
+      const hasHp = !c.pc && (c.hp != null || c.max != null);
+      const down = hasHp && (c.hp ?? c.max) <= 0;
+      const bloody = hasHp && !down && c.max > 0 && (c.hp ?? c.max) * 10 < c.max;
       const roll = numInput(c.roll, v => { c.roll = v; sortInit(); changed(); renderInit(); }, "Initiative roll"); roll.classList.add("n");
       const name = el("input", { class: "nm", value: pc ? (pc.name || pc.player || c.name) : c.name, "aria-label": "Name" });
       name.addEventListener("change", () => { if (pc) pc.name = name.value; c.name = name.value; changed(); if (pc) renderParty(); });
       const nameBox = el("span", { class: "row", style: "gap:4px;flex-wrap:nowrap;min-width:0" }, name);
+      if (down || bloody) nameBox.append(hpMark(down));
       if (c.mon) nameBox.append(el("button", { class: "xbtn", "data-mon": c.mon, title: "Show stat block", "aria-label": "Show stat block" }, "📜"));
-      const tag = c.ac != null ? el("span", { class: "ac-chip", title: "Armor Class" }, `AC ${c.ac}`) : pc ? el("span", { class: "ac-chip pc" }, "PC") : el("span");
-      const li = el("li", { class: (i === S.turn ? "now" : "") + (c.mon ? " from-mon" : "") + (down ? " down" : ""), "data-id": c.id },
+      const tag = c.pc ? el("span", { class: "ac-chip pc" }, "PC") : c.ac != null ? el("span", { class: "ac-chip", title: "Armor Class" }, `AC ${c.ac}`) : el("span");
+      const li = el("li", { class: (i === S.turn ? "now" : "") + (c.mon ? " from-mon" : "") + (down ? " down" : bloody ? " bloody" : ""), "data-id": c.id },
         roll, nameBox, tag,
         el("button", { class: "xbtn", "aria-label": "Remove", onclick: () => { S.init.splice(i, 1); if (S.turn >= S.init.length) S.turn = 0; changed(); renderInit(); } }, "×"));
+      ul.append(li);
+      if (c.pc) return;
       // HP line: bar, current/max, and quick damage / heal.
-      const cur = numInput(who.hp, v => { who.hp = v; if (who.max == null) who.max = v; changed(); renderInit(); if (pc) renderParty(); }, "Current hit points"); cur.classList.add("n", "hpcur");
+      const cur = numInput(c.hp, v => { c.hp = v; if (c.max == null) c.max = v; changed(); renderInit(); }, "Current hit points"); cur.classList.add("n", "hpcur");
       const amt = el("input", { class: "n amt", inputmode: "numeric", placeholder: "±", "aria-label": "Amount of damage or healing" });
       const apply = sign => {
         const n = parseInt(amt.value, 10); const v = isNaN(n) ? 1 : Math.abs(n);
-        const base = who.hp ?? who.max ?? 0;
-        who.hp = Math.max(0, Math.min(who.max ?? Infinity, base + sign * v));
-        changed(); renderInit(); if (pc) renderParty();
+        const base = c.hp ?? c.max ?? 0;
+        c.hp = Math.max(0, Math.min(c.max ?? Infinity, base + sign * v));
+        changed(); renderInit();
       };
-      const pct = hasHp && who.max ? Math.max(0, Math.min(100, Math.round(100 * (who.hp ?? 0) / who.max))) : 0;
-      const bar = el("span", { class: "hpbar", title: hasHp ? `${who.hp ?? 0} of ${who.max} HP` : "No HP set" }, el("span", { class: pct <= 25 ? "low" : pct <= 50 ? "mid" : "", style: `width:${pct}%` }));
+      const pct = hasHp && c.max ? Math.max(0, Math.min(100, Math.round(100 * (c.hp ?? 0) / c.max))) : 0;
+      const bar = el("span", { class: "hpbar", title: hasHp ? `${c.hp ?? 0} of ${c.max} HP` : "No HP set" }, el("span", { class: pct <= 25 ? "low" : pct <= 50 ? "mid" : "", style: `width:${pct}%` }));
       li.append(el("div", { class: "hpline" },
-        bar, cur, el("span", { class: "hpmax" }, `/ ${who.max ?? "—"}`),
+        bar, cur, el("span", { class: "hpmax" }, `/ ${c.max ?? "—"}`),
         amt,
         el("button", { class: "btn hit", title: "Damage", "aria-label": "Apply damage", onclick: () => apply(-1) }, "Hit"),
-        el("button", { class: "btn heal", title: "Heal", "aria-label": "Apply healing", onclick: () => apply(1) }, "Heal"),
-        down ? el("span", { class: "downtag" }, pc ? "Down" : "Down · skipped") : ""));
-      ul.append(li);
+        el("button", { class: "btn heal", title: "Heal", "aria-label": "Apply healing", onclick: () => apply(1) }, "Heal")));
     });
   }
   $("#initForm").addEventListener("submit", e => {
@@ -2188,7 +2192,7 @@ html.needs-key #lock .why { display: block; }
   }
   $("#nextTurn").addEventListener("click", () => stepTurn(1));
   $("#prevTurn").addEventListener("click", () => stepTurn(-1));
-  $("#addParty").addEventListener("click", () => { for (const p of S.party) if (!S.init.some(c => c.pc === p.id)) S.init.push({ id: uid(), pc: p.id, name: p.name || p.player || "Character", roll: null, hp: null }); sortInit(); changed(); renderInit(); });
+  $("#addParty").addEventListener("click", () => { for (const p of S.party) if (!S.init.some(c => c.pc === p.id)) S.init.push({ id: uid(), pc: p.id, name: p.name || p.player || "Character", roll: null }); sortInit(); changed(); renderInit(); });
   $("#addLair").addEventListener("click", () => { S.init.push({ id: uid(), name: "Lair actions (lose ties)", roll: 20, hp: null }); sortInit(); changed(); renderInit(); });
   const clearBtn = $("#clearInit");
   clearBtn.addEventListener("click", () => {
@@ -2460,13 +2464,13 @@ html.needs-key #lock .why { display: block; }
     if (was && !echoWarned) { echoWarned = true; printToast("Lost the Echo. Initiative keeps working here and catches up when it's back.", ""); }
   }
 
-  // This tablet's tracker in the Echo's shape. PCs carry their party card's HP.
+  // This tablet's tracker in the Echo's shape. PCs have no HP or AC: players track their own.
   function echoView() {
     const list = S.init.map(c => {
       const p = c.pc ? S.party.find(x => x.id === c.pc) : null;
-      const who = p || c;
-      return { id: c.id, name: p ? (p.name || p.player || c.name) : c.name, roll: c.roll ?? null, hp: who.hp ?? null, max: who.max ?? null,
-        ac: p ? (p.ac ?? null) : (c.ac ?? null), mon: c.mon || null, pc: c.pc || null };
+      const own = v => (c.pc ? null : v ?? null);
+      return { id: c.id, name: p ? (p.name || p.player || c.name) : c.name, roll: c.roll ?? null,
+        hp: own(c.hp), max: own(c.max), ac: own(c.ac), mon: c.mon || null, pc: c.pc || null };
     });
     return { list, turnId: S.init[S.turn] ? S.init[S.turn].id : null, round: S.round };
   }
@@ -2504,7 +2508,7 @@ html.needs-key #lock .why { display: block; }
     }
     return echoNormalize(st, oldIdx);
   }
-  // Make this tablet's tracker match a merged state. PC hit points go back to the party cards.
+  // Make this tablet's tracker match a merged state. A PC's name goes back to the party card.
   function echoAdopt(st) {
     const prev = new Map(S.init.map(c => [c.id, c]));
     let partyChanged = false;
@@ -2513,12 +2517,8 @@ html.needs-key #lock .why { display: block; }
       if (r.pc) {
         c.pc = r.pc;
         const p = S.party.find(x => x.id === r.pc);
-        // Write back everything echoView() reads, or two screens showing different
-        // values would keep correcting each other.
-        if (p) {
-          if (!echoSame(p.hp, r.hp) || !echoSame(p.max, r.max) || !echoSame(p.ac, r.ac)) { p.hp = r.hp; p.max = r.max; p.ac = r.ac; partyChanged = true; }
-          if ((p.name || p.player || c.name) !== r.name) { p.name = r.name; partyChanged = true; }
-        } else { c.hp = r.hp ?? null; c.max = r.max ?? null; c.ac = r.ac ?? null; } // no card on this tablet: the row keeps it
+        if (p && (p.name || p.player || c.name) !== r.name) { p.name = r.name; partyChanged = true; }
+        delete c.hp; delete c.max; delete c.ac;
       } else {
         c.hp = r.hp ?? null; c.max = r.max ?? null; c.ac = r.ac ?? null;
         if (r.mon) c.mon = r.mon; else delete c.mon;
