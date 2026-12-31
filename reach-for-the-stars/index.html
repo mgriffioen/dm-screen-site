@@ -2038,11 +2038,14 @@ html.needs-key #lock .why { display: block; }
 
   // ---------- table state (party, initiative, notes) ----------
   const uid = () => Math.random().toString(36).slice(2, 9);
+  // A pet is a party member with its own card, portrait and initiative; `pet` is its owner's id.
+  const TATTER = { id: "tatter", name: "Tatter", player: "Bram's fox", pet: "bram" };
   const FRESH = () => ({ party: [
       { id: "bram", name: "Bram Thornvale", player: "Chris" },
+      { ...TATTER },
       { id: "medrick", name: "Medrick Bendelroot", player: "Dan" },
       { id: "dusty", name: "Dusty Fleetwood", player: "Emily" },
-    ], init: [], turn: 0, round: 1, notes: "",
+    ], init: [], turn: 0, round: 1, notes: "", tatterAdded: true,
     surge: { n: 0, room: "", min: 0, statue: false, log: [] }, ritual: { steps: 0, crystals: [10, 10, 10, 10], falter: "" }, rooms: {}, flags: {}, hints: {} });
   let S = FRESH();
   let ref = null, writing = false, again = false, dirty = false, saveTimer = null, loaded = false;
@@ -2106,9 +2109,16 @@ html.needs-key #lock .why { display: block; }
           el("button", { class: "btn sendinit", title: "Add to initiative; type their roll in the tracker", onclick: () => sendPc(p) }, "⚔ Initiative"))));
     });
   }
+  // Adding a character brings their pet along, as its own row with its own roll.
   function sendPc(p) {
     let row = S.init.find(c => c.pc === p.id);
-    if (!row) { row = { id: uid(), pc: p.id, name: p.name || p.player || "Character", roll: null }; S.init.push(row); sortInit(); changed(); }
+    if (!row) {
+      for (const m of [p, ...S.party.filter(x => x.pet === p.id)]) {
+        if (!S.init.some(c => c.pc === m.id)) S.init.push({ id: uid(), pc: m.id, name: m.name || m.player || "Character", roll: null });
+      }
+      row = S.init.find(c => c.pc === p.id);
+      sortInit(); changed();
+    }
     renderInit();
     const li = $("#init").querySelector(`li[data-id="${row.id}"]`);
     if (li) { li.scrollIntoView({ block: "nearest" }); li.querySelector("input.n")?.focus(); }
@@ -2142,7 +2152,7 @@ html.needs-key #lock .why { display: block; }
       const nameBox = el("span", { class: "row", style: "gap:4px;flex-wrap:nowrap;min-width:0" }, name);
       if (down || bloody) nameBox.append(hpMark(down));
       if (c.mon) nameBox.append(el("button", { class: "xbtn", "data-mon": c.mon, title: "Show stat block", "aria-label": "Show stat block" }, "📜"));
-      const tag = c.pc ? el("span", { class: "ac-chip pc" }, "PC") : c.ac != null ? el("span", { class: "ac-chip", title: "Armor Class" }, `AC ${c.ac}`) : el("span");
+      const tag = c.pc ? el("span", { class: "ac-chip pc" }, pc && pc.pet ? "Pet" : "PC") : c.ac != null ? el("span", { class: "ac-chip", title: "Armor Class" }, `AC ${c.ac}`) : el("span");
       const li = el("li", { class: (i === S.turn ? "now" : "") + (c.mon ? " from-mon" : "") + (down ? " down" : bloody ? " bloody" : ""), "data-id": c.id },
         roll, nameBox, tag,
         el("button", { class: "xbtn", "aria-label": "Remove", onclick: () => { S.init.splice(i, 1); if (S.turn >= S.init.length) S.turn = 0; changed(); renderInit(); } }, "×"));
@@ -2205,6 +2215,13 @@ html.needs-key #lock .why { display: block; }
   function applyState(data) {
     // Saved data arrives frozen (read-only); work on a deep copy so edits and pushes succeed.
     S = data ? Object.assign(FRESH(), { party: [] }, JSON.parse(JSON.stringify(data))) : FRESH();
+    // Tables saved before Tatter joined: add the fox once, after Bram. Removing the card later sticks.
+    if (data && !data.tatterAdded) {
+      const mine = S.party.find(p => /^tatter\b/i.test((p.name || "").trim()));
+      if (mine) mine.pet = "bram";
+      else S.party.splice(S.party.findIndex(p => p.id === "bram") + 1 || S.party.length, 0, { ...TATTER });
+      S.tatterAdded = true;
+    }
     renderParty(); renderInit(); renderTrackers();
     if (document.activeElement !== notes) notes.value = S.notes || "";
   }
